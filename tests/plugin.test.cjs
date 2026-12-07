@@ -349,3 +349,20 @@ test("README credits both upstream projects", () => {
   assert.equal(fs.existsSync(path.join(root, "licenses/ORBIT-LICENSE")), true);
   assert.equal(fs.existsSync(path.join(root, "licenses/OVERVIEW-WORKSPACES-LICENSE")), true);
 });
+
+test("overview qmldir registers every local component used by overview QML", () => {
+  const dir = path.join(root, "overview");
+  const registered = new Set(read("overview/qmldir").split("\n")
+    .map(line => line.trim().split(/\s+/))
+    .filter(parts => parts.at(-1)?.endsWith(".qml"))
+    .map(parts => parts.at(-1).replace(/\.qml$/, "")));
+  const local = fs.readdirSync(dir).filter(f => f.endsWith(".qml")).map(f => f.replace(/\.qml$/, ""));
+  for (const file of fs.readdirSync(dir).filter(f => f.endsWith(".qml"))) {
+    const source = fs.readFileSync(path.join(dir, file), "utf8");
+    for (const type of local) {
+      if (new RegExp(`(^|[^\\w.])${type}\\s*\\{`, "m").test(source)) {
+        assert.ok(registered.has(type), `${file} uses ${type}, which is missing from overview/qmldir`);
+      }
+    }
+  }
+});
